@@ -122,7 +122,7 @@ td.exec{font-family:var(--mono);font-size:13px;color:var(--accent)}
 <script>
 var CPF_MANIFEST = {cases: [], groups: [], centres: {}};
 </script>
-<script src="data_cpf/manifest.js?v=2"></script>
+<script src="data_cpf/manifest.js?v=3"></script>
 <script src="rater2_core.js?v=5"></script>
 <script>
 "use strict";
@@ -273,7 +273,7 @@ function load(letter, n, done){
   if (cache[key]) return done();
   waiting[key] = done;
   const s = document.createElement("script");
-  s.src = "data_cpf/" + letter + "/" + n + ".js?v=2";
+  s.src = "data_cpf/" + letter + "/" + n + ".js?v=3";
   s.onerror = () => { delete waiting[key]; showMsg("Could not load the data file for this case."); };
   document.head.append(s);
 }
