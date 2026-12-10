@@ -89,9 +89,9 @@ td.exec{font-family:var(--mono);font-size:13px;color:var(--accent)}
     <section class="panel">
       <h2>Case</h2>
       <svg class="net" id="casenet" viewBox="10 37 520 460" role="img" aria-label="Recognition picture of the centre case with the six orientation corners"></svg>
-      <div class="brackets" id="brackets" aria-label="Orientation of corners 1 to 6"></div>
+      <div class="brackets" id="brackets" aria-label="Orientation of corners, written (135)(246)"></div>
       <div class="casemeta" id="casemeta"></div>
-      <p class="hint">Click a numbered corner or a digit to cycle 0 → + → −. Every corner is in its place; the picture shows which centre sits where. The outlined sticker is the recog sticker, at location 3. Colours are drawn as if white were on top: on your cube they depend on the holding.</p>
+      <p class="hint">Click a numbered corner or a digit to cycle 0 → + → −. The name is written (135)(246): corners 1, 3, 5 = top-left, top-front, bottom-front, then 2, 4, 6 = top-back, top-right, bottom-right. Every corner is in its place; the picture shows which centre sits where. The outlined sticker is the recog sticker. Colours are drawn as if white were on top: on your cube they depend on the holding.</p>
     </section>
     <section class="panel">
       <h2>Angle numbers</h2>
@@ -122,7 +122,7 @@ td.exec{font-family:var(--mono);font-size:13px;color:var(--accent)}
 <script>
 var CPF_MANIFEST = {cases: [], groups: [], centres: {}};
 </script>
-<script src="data_cpf/manifest.js?v=1"></script>
+<script src="data_cpf/manifest.js?v=2"></script>
 <script src="rater2_core.js?v=5"></script>
 <script>
 "use strict";
@@ -210,7 +210,11 @@ function drawNet(svg, fill, label, onPick, centreFill){
     }
   }
 }
-function caseName(o){ return "("+DIGIT[o[0]]+DIGIT[o[1]]+") ("+DIGIT[o[2]]+DIGIT[o[3]]+") ("+DIGIT[o[4]]+DIGIT[o[5]]+")"; }
+// the name is written (135)(246): positions 1, 3, 5 in the first bracket, 2, 4, 6 in the second;
+// state.ori and the data files keep the positions in the order 1..6
+const WRITTEN = [0,2,4,1,3,5];
+function caseName(o){ return "("+DIGIT[o[0]]+DIGIT[o[2]]+DIGIT[o[4]]+") ("+DIGIT[o[1]]+DIGIT[o[3]]+DIGIT[o[5]]+")"; }
+function writtenIndex(o){ return WRITTEN.reduce((a,i)=>a*3+o[i],0); }
 function caseIndex(o){ return o.reduce((a,d)=>a*3+d,0); }
 function cycle(i){ state.ori[i] = (state.ori[i]+1)%3; update(); }
 
@@ -236,13 +240,13 @@ function renderControls(){
     n => { const i = POS_STICKER.indexOf(n); return i < 0 ? null : DIGIT[state.ori[i]]; },
     n => cycle(POS_STICKER.indexOf(n)),
     f => FACE_COLOUR[cen[FACE_ORDER.indexOf(f)]]);
-  const recog = $("casenet").querySelector('polygon[data-n="3"]'); if (recog) recog.classList.add("recog");
+  const recog = $("casenet").querySelector('polygon[data-n="' + ((CPF_MANIFEST.recog || {})[state.letter] || 3) + '"]'); if (recog) recog.classList.add("recog");
   const br = $("brackets"); br.textContent = "";
-  for (let g=0;g<3;g++){
+  for (let g=0;g<2;g++){
     const grp = document.createElement("span"); grp.className = "grp"; br.append(grp);
     grp.append("(");
-    for (let k=0;k<2;k++){
-      const i = g*2+k, b = document.createElement("button");
+    for (let k=0;k<3;k++){
+      const i = WRITTEN[g*3+k], b = document.createElement("button");
       b.textContent = DIGIT[state.ori[i]];
       b.setAttribute("aria-label", "corner "+(i+1)+": "+DIGIT[state.ori[i]]);
       b.onclick = () => cycle(i);
@@ -250,7 +254,7 @@ function renderControls(){
     }
     grp.append(")");
   }
-  $("casemeta").textContent = "column " + (caseIndex(state.ori)+1) + " of 729";
+  $("casemeta").textContent = "column " + (writtenIndex(state.ori)+1) + " of 729";
   $("title").innerHTML = "";
   $("title").append(state.letter + " " + caseName(state.ori));
 }
@@ -269,7 +273,7 @@ function load(letter, n, done){
   if (cache[key]) return done();
   waiting[key] = done;
   const s = document.createElement("script");
-  s.src = "data_cpf/" + letter + "/" + n + ".js";
+  s.src = "data_cpf/" + letter + "/" + n + ".js?v=2";
   s.onerror = () => { delete waiting[key]; showMsg("Could not load the data file for this case."); };
   document.head.append(s);
 }
@@ -328,7 +332,7 @@ function copy(text){
 }
 function update(){
   job++;
-  const h = "#" + state.letter + "-" + state.ori.join("") + (state.max < MAXMOVES ? "m" + state.max : "");
+  const h = "#" + state.letter + "-" + WRITTEN.map(i => state.ori[i]).join("") + (state.max < MAXMOVES ? "m" + state.max : "");
   if (location.hash !== h) history.replaceState(null, "", h);
   renderControls();
   if (!CPF_MANIFEST.cases.includes(state.letter)) return showMsg("Centre case " + state.letter + " has not been generated yet.");
@@ -338,7 +342,10 @@ function update(){
 }
 function fromHash(){
   const m = /^#([A-Z][A-Z0-9]*)-([012]{6})(?:m(\d+))?$/.exec(location.hash);
-  if (m && NAMES.includes(m[1])) state = {letter:m[1], ori:[...m[2]].map(Number), max: m[3] ? Math.min(MAXMOVES, +m[3]) : MAXMOVES};
+  if (m && NAMES.includes(m[1])){
+    const ori = [0,0,0,0,0,0]; [...m[2]].forEach((d, k) => { ori[WRITTEN[k]] = +d; });      // the link's digits are in the written order
+    state = {letter:m[1], ori:ori, max: m[3] ? Math.min(MAXMOVES, +m[3]) : MAXMOVES};
+  }
 }
 document.querySelectorAll("#raters button").forEach(b => b.onclick = () => {
   rater = b.dataset.r; try { localStorage.setItem("cf-rater", rater); } catch (e) {} job++; renderRaters(); renderTable();
